@@ -1,0 +1,15 @@
+django
+djangorestframework
+psycopg2-binary
+celery
+redis
+dj-rest-auth
+django-allauth
+django-cors-headers
+requests
+pytrends
+gunicorn==22.0.0
+psycopg2-binary==2.9.9
+dj-database-url==2.1.0
+stripe
+whitenoise

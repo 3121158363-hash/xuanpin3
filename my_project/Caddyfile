@@ -1,0 +1,15 @@
+js.jufu.vip {
+    # 1. API 接口 -> 后端
+    reverse_proxy /api/* backend:8000
+
+    # 2. 静态文件 (Whitenoise) -> 后端
+    # 修复样式丢失问题
+    reverse_proxy /static/* backend:8000
+
+    # 3. 管理后台 -> 后端
+    # 🔴 [关键修复] 把 /admin/* 改为 /admin* 以匹配不带斜杠的情况
+    reverse_proxy /admin* backend:8000
+
+    # 4. 其他所有请求 -> 前端
+    reverse_proxy * frontend:80
+}
