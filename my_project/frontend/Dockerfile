@@ -1,5 +1,6 @@
 # Stage 1: Build the React application
-FROM node:20-alpine as build
+ARG DOCKER_MIRROR_REGISTRY=docker.1ms.run
+FROM ${DOCKER_MIRROR_REGISTRY}/node:20-alpine as build
 
 WORKDIR /app
 

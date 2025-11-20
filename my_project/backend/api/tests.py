@@ -163,10 +163,15 @@ class AuthEndpointsTest(TestCase):
         payload = {
             'username': 'testuser',
             'email': 'test@example.com',
-            'password': 'Str0ngP@ssw0rd!',
+            'password1': 'Str0ngP@ssw0rd!',
+            'password2': 'Str0ngP@ssw0rd!',
         }
         response = self.client.post(url, payload, format='json')
-        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(
+            response.status_code,
+            status.HTTP_201_CREATED,
+            f"Registration failed with response: {response.data}"
+        )
         self.assertIn('key', response.data)
 
     def test_user_login_success(self):
@@ -239,7 +244,7 @@ class APIAndFeaturesIntegrationTest(TestCase):
         """
         Test that a 'free' user is forbidden, and a 'pro' user's quota is enforced.
         """
-        url = '/api/search/'
+        url = '/api/searches/create/'
         payload = {'keyword': 'test keyword'}
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.free_token.key)
         response = self.client.post(url, payload, format='json')
@@ -256,21 +261,23 @@ class APIAndFeaturesIntegrationTest(TestCase):
         """
         Test search creation, task dispatch, and the results endpoint.
         """
-        url = '/api/search/'
+        url = '/api/searches/create/'
         payload = {'keyword': 'integration test'}
         self.client.credentials(HTTP_AUTHORIZATION='Token ' + self.pro_token.key)
         response = self.client.post(url, payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        import time
+        time.sleep(0.1)
         mock_task.assert_called_once()
 
         search = KeywordSearch.objects.first()
         product = ProductOpportunity.objects.create(keyword_search=search, product_name="Test Product")
-        CrippsScore.objects.create(product=product, final_score=123.45)
+        CrippsScore.objects.create(product=product, c_score=1, r_score=1, i_score=1, p_score=1, s_score=1, final_score=123.45)
 
-        results_url = f'/api/search/{search.id}/results/'
+        results_url = f'/api/searches/{search.id}/'
         response = self.client.get(results_url)
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.data['crippsscore']['final_score'], 123.45)
+        self.assertEqual(response.data['products'][0]['crippsscore']['final_score'], 123.45)
 
     def test_profile_features(self):
         """
@@ -290,8 +297,8 @@ class APIAndFeaturesIntegrationTest(TestCase):
         payload = {'semrush_strategy': 'broad'}
         response = self.client.patch(url, payload, format='json')
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        new_user.profile.refresh_from_db()
-        self.assertEqual(new_user.profile.semrush_strategy, 'broad')
+        new_user.refresh_from_db()
+        self.assertEqual(UserProfile.objects.get(user=new_user).semrush_strategy, 'broad')
 
 class ManagementCommandsTest(TestCase):
     @patch('api.tasks.analyze_keyword_and_create_product.delay')

@@ -45,14 +45,20 @@ class UserProfileSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source='user.username', read_only=True)
     email = serializers.EmailField(source='user.email', read_only=True)
     subscription_tier_display = serializers.CharField(source='get_subscription_tier_display', read_only=True)
+    cost_profile = UserCostProfileSerializer(source='user.cost_profile', read_only=True)
 
     class Meta:
         model = UserProfile
         fields = [
             'username', 'email', 'subscription_tier', 'subscription_tier_display',
-            'semrush_strategy', 'daily_api_search_limit', 'daily_api_searches_used'
+            'semrush_strategy', 'daily_api_search_limit', 'daily_api_searches_used',
+            'cost_profile'
         ]
-        read_only_fields = fields
+        read_only_fields = [
+            'username', 'email', 'subscription_tier', 'subscription_tier_display',
+            'daily_api_search_limit', 'daily_api_searches_used',
+            'cost_profile'
+        ]
 
 
 # ==============================================================================
@@ -65,7 +71,7 @@ class UserLoginDetailSerializer(serializers.ModelSerializer):
     它将 User 表的基础信息和 UserProfile 表的扩展信息合并在一起。
     """
     # 嵌套复用上面的 UserProfileSerializer，把 profile 的字段展开
-    profile = UserProfileSerializer(source='userprofile', read_only=True)
+    profile = UserProfileSerializer(read_only=True)
 
     class Meta:
         model = User
@@ -103,17 +109,35 @@ class CustomTokenSerializer(TokenSerializer):
 
 
 # ==============================================================================
-# 🔍 Other Serializers
+# 🔍 Search Serializers (搜索功能专用)
 # ==============================================================================
 
 class KeywordSearchSerializer(serializers.ModelSerializer):
+    """
+    用于列表视图的基础 KeywordSearch 序列化器。
+    """
     class Meta:
         model = KeywordSearch
-        fields = ['id', 'keyword', 'created_at']
-        read_only_fields = ['id', 'created_at']
+        fields = ['id', 'keyword', 'created_at', 'updated_at']
+        read_only_fields = ['id', 'created_at', 'updated_at']
+
+
+class KeywordSearchDetailSerializer(serializers.ModelSerializer):
+    """
+    用于详细视图的 KeywordSearch 序列化器，包含了嵌套的产品机会。
+    """
+    products = ProductOpportunitySerializer(many=True, read_only=True)
+
+    class Meta:
+        model = KeywordSearch
+        fields = ['id', 'keyword', 'created_at', 'updated_at', 'products']
+        read_only_fields = ['id', 'created_at', 'updated_at', 'products']
 
 
 class KeywordSearchCreateSerializer(serializers.ModelSerializer):
+    """
+    专门用于创建 KeywordSearch 的序列化器。
+    """
     class Meta:
         model = KeywordSearch
         fields = ['keyword']

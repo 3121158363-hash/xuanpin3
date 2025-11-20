@@ -1,13 +1,13 @@
 // frontend/src/services/authService.ts
 import apiClient from './api';
+import { AuthResponse } from '../types';
+import { AxiosResponse } from 'axios';
 
 const register = (data: any) => {
-  // Use the central apiClient which has the correct baseURL
   return apiClient.post('/auth/registration/', data);
 };
 
-const login = (data: any) => {
-  // Use the central apiClient
+const login = (data: any): Promise<AxiosResponse<AuthResponse>> => {
   return apiClient.post('/auth/login/', data);
 };
 

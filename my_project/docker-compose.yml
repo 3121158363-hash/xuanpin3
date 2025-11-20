@@ -2,7 +2,10 @@ version: '3.8'
 
 services:
   backend:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        DOCKER_MIRROR_REGISTRY: docker.1ms.run
     ports:
       - "8000:8000"
     # 👇 【专业配置】加载 .env 文件，让 Django 能读到 ALLOWED_HOSTS 和 SECRET_KEY
@@ -23,11 +26,12 @@ services:
       context: ./frontend
       args:
         VITE_API_BASE_URL: ${VITE_API_BASE_URL}
+        DOCKER_MIRROR_REGISTRY: docker.1ms.run
     depends_on:
       - backend
 
   caddy:
-    image: caddy:latest
+    image: docker.1ms.run/caddy:latest
     ports:
       - "80:80"
       - "443:443"
@@ -40,12 +44,12 @@ services:
       - backend
 
   redis:
-    image: "redis:alpine"
+    image: "docker.1ms.run/redis:alpine"
     ports:
       - "6379:6379"
 
   db:
-    image: postgres:15-alpine
+    image: docker.1ms.run/postgres:15-alpine
     volumes:
       - postgres_data:/var/lib/postgresql/data
     environment:
@@ -54,7 +58,10 @@ services:
       - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
 
   celery_worker:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        DOCKER_MIRROR_REGISTRY: docker.1ms.run
     # 👇 【专业配置】加载 .env
     env_file:
       - .env
@@ -67,7 +74,10 @@ services:
       - CELERY_RESULT_BACKEND=redis://redis:6379/0
 
   celery_beat:
-    build: ./backend
+    build:
+      context: ./backend
+      args:
+        DOCKER_MIRROR_REGISTRY: docker.1ms.run
     # 👇 【专业配置】加载 .env
     env_file:
       - .env

@@ -7,7 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 from .models import KeywordSearch, UserProfile, UserCostProfile, ProductOpportunity
 from .serializers import (
-    KeywordSearchSerializer, KeywordSearchCreateSerializer,
+    KeywordSearchSerializer, KeywordSearchDetailSerializer, KeywordSearchCreateSerializer,
     UserProfileSerializer, UserCostProfileSerializer, ProductOpportunitySerializer
 )
 from django.db import transaction
@@ -17,19 +17,46 @@ from django.contrib.auth.models import User
 
 stripe.api_key = settings.STRIPE_SECRET_KEY
 
+# ==============================================================================
+# 🔍 Keyword Search Views
+# ==============================================================================
+
+class KeywordSearchListView(generics.ListAPIView):
+    """
+    列出所有由当前用户发起的关键词搜索。
+    """
+    serializer_class = KeywordSearchSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self):
+        # 确保只返回当前用户的搜索记录
+        return KeywordSearch.objects.filter(user=self.request.user).order_by('-created_at')
+
+
+class KeywordSearchDetailView(generics.RetrieveAPIView):
+    """
+    获取单个关键词搜索的详细信息，包含嵌套的产品机会。
+    """
+    serializer_class = KeywordSearchDetailSerializer
+    permission_classes = [IsAuthenticated]
+    lookup_field = 'id'  # 或者 'pk'
+
+    def get_queryset(self):
+        # 确保用户只能访问自己的搜索记录
+        return KeywordSearch.objects.filter(user=self.request.user)
+
+
 class KeywordSearchCreateView(generics.CreateAPIView):
     """
-    API view to create a new KeywordSearch and trigger the analysis task.
-    Requires Pro or Premium subscription.
+    创建一个新的 KeywordSearch 并触发分析任务。
+    需要 Pro 或 Premium 订阅。
     """
-    queryset = KeywordSearch.objects.all()
     serializer_class = KeywordSearchCreateSerializer
     permission_classes = [IsAuthenticated, IsProOrPremiumUser]
 
     def create(self, request, *args, **kwargs):
         user_profile = request.user.profile
 
-        # Check if the user has reached their daily API search limit
         if user_profile.daily_api_searches_used >= user_profile.daily_api_search_limit:
             return Response(
                 {"detail": "You have exceeded your daily API search limit."},
@@ -39,25 +66,13 @@ class KeywordSearchCreateView(generics.CreateAPIView):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        # Save the new KeywordSearch instance
         instance = self.perform_create(serializer)
 
-        # Increment the user's search count for the day
         user_profile.daily_api_searches_used += 1
         user_profile.save()
 
-        # Trigger the Celery background task, ensuring it runs after the DB transaction is committed
-        transaction.on_commit(lambda:
-            analyze_keyword_and_create_product.delay(
-                keyword=instance.keyword,
-                search_id=instance.id,
-                user_id=request.user.id,
-                semrush_strategy=user_profile.semrush_strategy
-            )
-        )
-
-        # Return a response to the user
-        response_serializer = KeywordSearchSerializer(instance)
+        # 返回详细的序列化器数据
+        response_serializer = KeywordSearchDetailSerializer(instance)
         headers = self.get_success_headers(response_serializer.data)
 
         return Response(
@@ -67,7 +82,15 @@ class KeywordSearchCreateView(generics.CreateAPIView):
         )
 
     def perform_create(self, serializer):
-        return serializer.save()
+        instance = serializer.save(user=self.request.user)
+        user_profile = self.request.user.profile
+        analyze_keyword_and_create_product.delay(
+            keyword=instance.keyword,
+            search_id=instance.id,
+            user_id=self.request.user.id,
+            semrush_strategy=user_profile.semrush_strategy
+        )
+        return instance
 
 
 class UserProfileView(generics.RetrieveUpdateAPIView):
